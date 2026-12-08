@@ -332,7 +332,7 @@
       });
     });
 
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", async function (event) {
       event.preventDefault();
       const results = Object.values(fields).map(validateField);
       const allValid = results.every(Boolean);
@@ -347,15 +347,51 @@
         return;
       }
 
-      if (status) {
-        status.className = "form-status success";
-        status.textContent = "Thank you, " + fields.name.value.trim() + "! This form is a demonstration only \u2014 your message was not actually sent.";
+      const formData = new FormData(form);
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn.textContent;
+
+      try {
+        if (status) {
+          status.className = "form-status";
+          status.textContent = "Sending your message...";
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: formData,
+          headers: { Accept: "application/json" },
+        });
+
+        if (response.ok) {
+          if (status) {
+            status.className = "form-status success";
+            status.textContent = "Thank you, " + fields.name.value.trim() + "! Your message has been sent.";
+          }
+          showToast("Message sent successfully.");
+          form.reset();
+          Object.values(fields).forEach(function (field) {
+            setError(field, "");
+          });
+        } else {
+          if (status) {
+            status.className = "form-status error";
+            status.textContent = "Oops! Something went wrong. Please try again.";
+          }
+          showToast("Failed to send message. Please try again.");
+        }
+      } catch (error) {
+        if (status) {
+          status.className = "form-status error";
+          status.textContent = "Network error. Please check your connection and try again.";
+        }
+        showToast("Network error. Please try again.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
       }
-      showToast("Demo only: your message was not sent.");
-      form.reset();
-      Object.values(fields).forEach(function (field) {
-        setError(field, "");
-      });
     });
   }
 })();
